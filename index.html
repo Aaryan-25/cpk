@@ -81,14 +81,14 @@ ol{text-align:left;font-size:14px;font-weight:500;padding-left:20px;opacity:.8}
       <label class="f">GitHub token<input id="t" type="password" autocomplete="off" placeholder="github_pat_…"></label>
       <details style="text-align:left;font-size:14px;margin-top:8px"><summary style="opacity:.7">Repo names</summary>
         <label class="f">Username<input id="o" value="${owner}"></label><label class="f">This site’s repo<input id="s" value="${site}"></label><label class="f">Private repo<input id="p" value="Chef-Piggys-Kitchen-data"></label></details>
-      <label class="f">Choose a key (easy to type, hard to guess)<input id="k1" type="password" placeholder="e.g. three random words"></label>
+      <label class="f">Choose your key<input id="k1" type="password"></label>
       <label class="f">Key again<input id="k2" type="password"></label>
       <button id="sv">Save and open</button><div class="msg" id="m"></div><button class="link" id="bk">Back</button>`;
     $('#bk').onclick = () => lock();
     $('#sv').onclick = async () => {
       const c = { owner: $('#o').value.trim(), repo: $('#p').value.trim(), token: $('#t').value.trim(), branch: 'main' }, site = $('#s').value.trim(), k = $('#k1').value, m = $('#m');
       if (!c.token || !c.owner || !c.repo || !site) return m.textContent = 'Fill in the token.';
-      if (norm(k).length < 8) return m.textContent = 'Pick a longer key (8+ letters).';
+      if (!norm(k)) return m.textContent = 'Type a key.';
       if (k !== $('#k2').value) return m.textContent = 'The two keys don’t match.';
       m.style.color = 'inherit'; m.textContent = 'Checking…';
       try {
