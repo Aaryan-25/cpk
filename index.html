@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🔒</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#e0583a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Piggy">
+<style>
+:root{--bg:#fff5e6;--ink:#3b1b12;--hot:#e0583a;--card:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#1e110c;--ink:#ffeedd;--card:#33201a;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:radial-gradient(#e0583a1a 1.5px,transparent 1.6px) 0 0/22px 22px,var(--bg);color:var(--ink);font:600 17px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
+.box{width:100%;max-width:360px;text-align:center}
+svg{width:110px;animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-6px) rotate(-3deg)}}
+input{font:inherit;font-size:18px;width:100%;padding:14px 18px;border-radius:999px;border:2px solid #3b1b1222;background:var(--card);color:inherit;text-align:center;margin-top:18px}
+input:focus{outline:none;border-color:var(--hot)}
+button{font:inherit;font-size:18px;width:100%;min-height:54px;border:0;border-radius:999px;background:var(--hot);color:#fff;margin-top:10px;cursor:pointer}
+button.link{background:none;color:inherit;opacity:.6;font-size:14px;min-height:40px;margin-top:22px}
+.msg{min-height:24px;margin-top:10px;font-size:15px;color:#d13b2b}
+.f{text-align:left;font-size:14px;margin:12px 4px 0}.f input{margin-top:4px;text-align:left;font-size:16px;padding:11px 16px}
+ol{text-align:left;font-size:14px;font-weight:500;padding-left:20px;opacity:.8}
+.shake{animation:shake .4s}@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+</style>
+</head>
+<body>
+<div class="box" id="box"></div>
+<script>
+(() => {
+  const $ = s => document.querySelector(s), ls = { get: k => { try { return JSON.parse(localStorage.getItem('kitchen.' + k)); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem('kitchen.' + k, JSON.stringify(v)) };
+  const PIG = '<svg viewBox="0 0 100 100"><path d="M18 30l4 24 18-20zM82 30l-4 24-18-20z" fill="#e8849a"/><circle cx="50" cy="58" r="36" fill="#f7aebd"/><circle cx="37" cy="50" r="4.5" fill="#3b1b12"/><circle cx="63" cy="50" r="4.5" fill="#3b1b12"/><ellipse cx="50" cy="66" rx="15" ry="11" fill="#e8849a"/><circle cx="44" cy="66" r="3" fill="#3b1b12"/><circle cx="56" cy="66" r="3" fill="#3b1b12"/></svg>';
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__installEvt = e; });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const norm = p => p.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
+  async function keyFrom(pass, salt) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(norm(pass)), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function api(c, path, opt = {}) {
+    const r = await fetch(`https://api.github.com/repos/${c.owner}/${path}`, { method: opt.method || 'GET', cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + c.token, Accept: opt.accept || 'application/vnd.github+json' }, body: opt.body ? JSON.stringify(opt.body) : undefined });
+    if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; } return r;
+  }
+  async function boot() {
+    const c = ls.get('gh'); $('#box').innerHTML = PIG + '<p>Opening…</p>';
+    let html = null;
+    try {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(`https://api.github.com/repos/${c.owner}/${c.repo}/contents/app/app.html?ref=${c.branch || 'main'}`, { cache: 'no-store', signal: ctl.signal, headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github.raw' } });
+      clearTimeout(t);
+      if (r.status === 401 || r.status === 404) { localStorage.removeItem('kitchen.gh'); return lock('That key has expired. Ask Aaryan to set it up again.'); }
+      if (r.ok) { html = await r.text(); try { localStorage.setItem('kitchen.app', html); } catch (e) {} }
+    } catch (e) {}
+    html = html || localStorage.getItem('kitchen.app');
+    if (!html) return lock('No internet. Try again in a moment.');
+    document.open(); document.write(html); document.close();
+  }
+  function lock(msg) {
+    $('#box').innerHTML = `${PIG}<input id="k" type="password" autocomplete="current-password" placeholder="Key" aria-label="Key" autofocus><button id="go">Open</button><div class="msg" id="m">${msg || ''}</div><button class="link" id="su">First time setup</button>`;
+    const go = async () => {
+      const k = $('#k').value; if (!k.trim()) return; $('#go').disabled = true; $('#go').textContent = '…';
+      try {
+        const v = await (await fetch('vault.json?t=' + Date.now(), { cache: 'no-store' })).json();
+        const key = await keyFrom(k, unb64(v.salt));
+        const c = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(v.iv) }, key, unb64(v.ct))));
+        ls.set('gh', c); boot();
+      } catch (e) { $('#m').textContent = 'Not quite. Try again.'; $('#box').classList.add('shake'); setTimeout(() => $('#box').classList.remove('shake'), 400); $('#go').disabled = false; $('#go').textContent = 'Open'; }
+    };
+    $('#go').onclick = go; $('#k').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#su').onclick = setup;
+  }
+  function setup() {
+    const h = location.hostname, owner = h.endsWith('.github.io') ? h.split('.')[0] : '', site = h.endsWith('.github.io') ? (location.pathname.split('/').filter(Boolean)[0] || '') : '';
+    $('#box').innerHTML = `${PIG}<h2 style="margin:6px 0">Setup (once)</h2>
+      <ol><li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate.</li><li>Only select repositories: this site’s repo <b>and</b> the private one.</li><li>Permissions → Contents: <b>Read and write</b>. Generate and copy.</li></ol>
+      <label class="f">GitHub token<input id="t" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+      <details style="text-align:left;font-size:14px;margin-top:8px"><summary style="opacity:.7">Repo names</summary>
+        <label class="f">Username<input id="o" value="${owner}"></label><label class="f">This site’s repo<input id="s" value="${site}"></label><label class="f">Private repo<input id="p" value="Chef-Piggys-Kitchen-data"></label></details>
+      <label class="f">Choose a key (easy to type, hard to guess)<input id="k1" type="password" placeholder="e.g. three random words"></label>
+      <label class="f">Key again<input id="k2" type="password"></label>
+      <button id="sv">Save and open</button><div class="msg" id="m"></div><button class="link" id="bk">Back</button>`;
+    $('#bk').onclick = () => lock();
+    $('#sv').onclick = async () => {
+      const c = { owner: $('#o').value.trim(), repo: $('#p').value.trim(), token: $('#t').value.trim(), branch: 'main' }, site = $('#s').value.trim(), k = $('#k1').value, m = $('#m');
+      if (!c.token || !c.owner || !c.repo || !site) return m.textContent = 'Fill in the token.';
+      if (norm(k).length < 8) return m.textContent = 'Pick a longer key (8+ letters).';
+      if (k !== $('#k2').value) return m.textContent = 'The two keys don’t match.';
+      m.style.color = 'inherit'; m.textContent = 'Checking…';
+      try {
+        for (const r of [c.repo, site]) { const j = await (await api(c, r)).json(); if (!j.permissions || !j.permissions.push) throw new Error(`The token can’t write to ${r}. Set Contents to Read and write.`); if (r === c.repo) c.branch = j.default_branch || 'main'; }
+        const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), key = await keyFrom(k, salt);
+        const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(c)));
+        const vault = JSON.stringify({ v: 1, salt: b64(salt), iv: b64(iv), ct: b64(ct) }) + '\n';
+        let sha; try { sha = (await (await api(c, `${site}/contents/vault.json`)).json()).sha; } catch (e) {}
+        await api(c, `${site}/contents/vault.json`, { method: 'PUT', body: { message: 'update', content: btoa(vault), ...(sha ? { sha } : {}) } });
+        ls.set('gh', c); m.textContent = 'Done! The key works on any phone in about a minute.'; setTimeout(boot, 900);
+      } catch (e) { m.style.color = ''; m.textContent = e.status === 401 ? 'That token wasn’t accepted.' : e.status === 404 ? 'Can’t see a repo. Is it selected on the token?' : e.message; }
+    };
+  }
+  ls.get('gh') && ls.get('gh').token ? boot() : lock();
+})();
+</script>
+</body>
+</html>
