@@ -21,11 +21,14 @@ svg{width:110px;animation:bob 3s ease-in-out infinite}@keyframes bob{50%{transfo
 input{font:inherit;font-size:18px;width:100%;padding:14px 18px;border-radius:999px;border:2px solid #3b1b1222;background:var(--card);color:inherit;text-align:center;margin-top:18px}
 input:focus{outline:none;border-color:var(--hot)}
 button{font:inherit;font-size:18px;width:100%;min-height:54px;border:0;border-radius:999px;background:var(--hot);color:#fff;margin-top:10px;cursor:pointer}
+button.alt{background:none;color:inherit;border:2px solid var(--hot);margin-top:16px}
+.hint{font-size:14px;font-weight:500;opacity:.75;margin:14px 6px 0}
 button.link{background:none;color:inherit;opacity:.6;font-size:14px;min-height:40px;margin-top:22px}
 .msg{min-height:24px;margin-top:10px;font-size:15px;color:#d13b2b}
 .f{text-align:left;font-size:14px;margin:12px 4px 0}.f input{margin-top:4px;text-align:left;font-size:16px;padding:11px 16px}
 ol{text-align:left;font-size:14px;font-weight:500;padding-left:20px;opacity:.8}
 .shake{animation:shake .4s}@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -34,7 +37,10 @@ ol{text-align:left;font-size:14px;font-weight:500;padding-left:20px;opacity:.8}
 (() => {
   const $ = s => document.querySelector(s), ls = { get: k => { try { return JSON.parse(localStorage.getItem('kitchen.' + k)); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem('kitchen.' + k, JSON.stringify(v)) };
   const PIG = '<svg viewBox="0 0 100 100"><path d="M18 30l4 24 18-20zM82 30l-4 24-18-20z" fill="#e8849a"/><circle cx="50" cy="58" r="36" fill="#f7aebd"/><circle cx="37" cy="50" r="4.5" fill="#3b1b12"/><circle cx="63" cy="50" r="4.5" fill="#3b1b12"/><ellipse cx="50" cy="66" rx="15" ry="11" fill="#e8849a"/><circle cx="44" cy="66" r="3" fill="#3b1b12"/><circle cx="56" cy="66" r="3" fill="#3b1b12"/></svg>';
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__installEvt = e; });
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  addEventListener('beforeinstallprompt', e => { window.__installEvt = e; const b = $('#ins'); if (b) b.hidden = false; });
+  const installBits = () => standalone ? '' : `<button id="ins" class="alt" ${window.__installEvt ? '' : 'hidden'}>📲 Install on this phone</button><p class="hint">${ios ? 'To install: tap Share <b>⬆︎</b> at the bottom of Safari, then <b>Add to Home Screen</b>.' : 'To install: tap the browser menu <b>⋮</b>, then <b>Add to Home screen</b> or <b>Install app</b>.'}</p>`;
+  const wireInstall = () => { const b = $('#ins'); if (b) b.onclick = async () => { const e = window.__installEvt; if (!e) return; e.prompt(); await e.userChoice; window.__installEvt = null; b.hidden = true; }; };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u))), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const norm = p => p.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -62,7 +68,7 @@ ol{text-align:left;font-size:14px;font-weight:500;padding-left:20px;opacity:.8}
     document.open(); document.write(html); document.close();
   }
   function lock(msg) {
-    $('#box').innerHTML = `${PIG}<input id="k" type="password" autocomplete="current-password" placeholder="Key" aria-label="Key" autofocus><button id="go">Open</button><div class="msg" id="m">${msg || ''}</div><button class="link" id="su">First time setup</button>`;
+    $('#box').innerHTML = `${PIG}<input id="k" type="password" autocomplete="current-password" placeholder="Key" aria-label="Key" autofocus><button id="go">Open</button><div class="msg" id="m">${msg || ''}</div>${installBits()}<button class="link" id="su">First time setup</button>`; wireInstall();
     const go = async () => {
       const k = $('#k').value; if (!k.trim()) return; $('#go').disabled = true; $('#go').textContent = '…';
       try {
